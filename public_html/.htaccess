@@ -1,21 +1,55 @@
-<IfModule mod_rewrite.c>
-    <IfModule mod_negotiation.c>
-        Options -MultiViews -Indexes
-    </IfModule>
+# SPA shell for camapro.net (alias DocRoot: camapro.vn) / camapro-web.local
+# Deploy copies this file → public_html/.htaccess
 
+<IfModule mod_headers.c>
+    # Hardening — complement FE anti-debug / minify (not a substitute for server auth)
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "DENY"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(self), payment=()"
+    Header always set Cross-Origin-Opener-Policy "same-origin"
+    # Maps + reCAPTCHA need google/gstatic; images/iframes (chat, spin, VietQR) use https:
+    Header always set Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-eval' https://www.google.com https://www.gstatic.com https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' https: data: blob:; connect-src 'self' https://maps.googleapis.com https://maps.gstatic.com https://*.googleapis.com https://www.google.com https://www.gstatic.com https://appms.quanlymat.com https://camapro.local; frame-src 'self' https:; worker-src 'self' blob:; upgrade-insecure-requests"
+
+    # index.html must revalidate — DA/CF may inject max-age; unset first so stale hashed JS is not kept
+    <Files "index.html">
+        Header always unset Cache-Control
+        Header always unset Expires
+        Header always unset Pragma
+        Header always set Cache-Control "no-cache, no-store, must-revalidate"
+        Header always set Pragma "no-cache"
+        Header always set Expires "0"
+    </Files>
+</IfModule>
+
+<IfModule mod_rewrite.c>
     RewriteEngine On
 
-    # Handle Authorization Header
+    # Canonical host: legacy camapro.vn → camapro.net (keep path + query)
+    RewriteCond %{HTTP_HOST} ^(www\.)?camapro\.vn$ [NC]
+    RewriteRule ^(.*)$ https://camapro.net/$1 [L,R=301,QSA]
+
+    # Strip www on primary domain
+    RewriteCond %{HTTP_HOST} ^www\.camapro\.net$ [NC]
+    RewriteRule ^(.*)$ https://camapro.net/$1 [L,R=301,QSA]
+
+    # Authorization header (Bearer token → PHP proxy)
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 
-    # Redirect Trailing Slashes If Not A Folder...
-    RewriteCond %{REQUEST_FILENAME} !-d
-    RewriteCond %{REQUEST_URI} (.+)/$
-    RewriteRule ^ %1 [L,R=301]
+    # API proxy — không rewrite sang SPA
+    RewriteRule ^api/ - [L]
 
-    # Handle Front Controller...
-    RewriteCond %{REQUEST_FILENAME} !-d
+    # Missing /assets/* must 404 — never SPA-fallback HTML as JS/CSS (breaks guests + poisons CDN)
+    RewriteCond %{REQUEST_URI} ^/assets/
     RewriteCond %{REQUEST_FILENAME} !-f
-    RewriteRule ^ index.php [L]
+    RewriteRule ^ - [R=404,L]
+
+    # File/thư mục thật
+    RewriteCond %{REQUEST_FILENAME} -f [OR]
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [L]
+
+    # React SPA fallback (routes only — not missing static assets)
+    RewriteRule ^ index.html [L]
 </IfModule>

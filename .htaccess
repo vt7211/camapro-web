@@ -21,6 +21,11 @@
     Allow from all
 </Files>
 
+<Files gate.php>
+    Order Allow,Deny
+    Allow from all
+</Files>
+
 <IfModule php7_module>
    php_value max_execution_time 300
 </IfModule>
@@ -29,7 +34,7 @@
 Options -Indexes
 
 # block files which needs to be hidden // in here specify .example extension of the file
-<Files ~ "\.(env|json|config.js|md|gitignore|gitattributes|lock)$">
+<Files ~ "\.(env|config.js|md|gitignore|gitattributes|lock)$">
     Order allow,deny
     Deny from all
 </Files>

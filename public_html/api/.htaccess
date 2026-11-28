@@ -1,0 +1,18 @@
+RewriteEngine On
+RewriteBase /api/
+
+# Legacy host → primary (subdirectory .htaccess does not inherit parent rewrites)
+RewriteCond %{HTTP_HOST} ^(www\.)?camapro\.vn$ [NC]
+RewriteRule ^(.*)$ https://camapro.net/api/$1 [L,R=301,QSA]
+
+# /api/gate → gate/index.php (directory endpoint)
+RewriteRule ^gate$ gate/ [L]
+
+# Legacy: /api/gate.php → /api/gate
+RewriteCond %{THE_REQUEST} \s/+api/gate\.php[\s?] [NC]
+RewriteRule ^gate\.php$ gate/ [R=301,L]
+
+# API actions: /api/home, /api/register, …
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^([a-zA-Z0-9_-]+)/?$ index.php [QSA,L]
